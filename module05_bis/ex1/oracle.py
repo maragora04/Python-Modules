@@ -1,15 +1,18 @@
 import os
 import sys
-from dotenv import dotenv_values, load_dotenv
+try:
+    from dotenv import dotenv_values
+except ImportError as e:
+    print(f"Caught error: {e}")
+    print("Please install the module dotenv first.")
+    print("Install with: pip install -r requirements.txt "
+          "after activating the virtual environment.")
+    sys.exit(1)
 
-# !!! 
 # python3 -m venv lab_env -- creating the environment
 # source lab_env/bin/activate -- switching to it
 # pip install python-dotenv -- installing dependencies
-# python3 ex0/construct.py -- confirming the "lab is sealed"
-# cp ex1/.env.example  ex1/.env -- copy from source 
-# # (example) to destination (new env file)
-
+# cp ex1/.env.example ex1/.env -- copy example to a new env file
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.join(BASE_DIR, ".env")
@@ -22,8 +25,8 @@ KEYS = [
     "LOG_LEVEL",
     "ZION_ENDPOINT",
 ]
-SECRET_KEYS = ["DATABASE_URL", "API_KEY"]
 
+SECRET_KEYS = ["DATABASE_URL", "API_KEY"]
 
 DEFAULTS = {
     "development": {
@@ -35,46 +38,57 @@ DEFAULTS = {
         "LOG_LEVEL": "WARNING",
     },
 }
+
 REQUIRED_IN_PRODUCTION = ["DATABASE_URL", "API_KEY", "ZION_ENDPOINT"]
 
 
 def load_config() -> tuple[dict[str, str | None], dict[str, str], list[str]]:
     from_env = {key: os.environ.get(key) for key in KEYS}
-    from_file = dotenv_values(ENV_PATH)  # if the file does not exist
-    load_dotenv(ENV_PATH, override = False)  # real environment wins
+    from_file = dotenv_values(ENV_PATH)  # empty dict if file is missing
 
     warnings: list[str] = []
     if not os.path.exists(ENV_PATH):
-        warnings.append("No .env file found, using environment and defaults")
+        warnings.append("No .env file found, using defaults")
 
-    mode = os.environ.get("MATRIX_MODE", "development")
-    if mode not in DEFAULTS:
-        warnings.append(f"Unknown MATRIX_MODE '{mode}', using development")
+    mode = (from_env["MATRIX_MODE"]
+            or from_file.get("MATRIX_MODE")
+            or "development")
+    mode_invalid = mode not in DEFAULTS
+    if mode_invalid:
+        warnings.append(f"Unknown MATRIX_MODE '{mode}', using default")
         mode = "development"
 
-    config: dict[str, str | None] = {"MATRIX_MODE": mode}
-    for key in KEYS[1:]:
-        config[key] = os.environ.get(key) or DEFAULTS[mode].get(key)
-        if config[key] is None:
-            warnings.append(f"{key} is not set")
-
+    config: dict[str, str | None] = {}
     sources: dict[str, str] = {}
     for key in KEYS:
-        if from_env[key]:
+        default = DEFAULTS[mode].get(key)
+        if from_env[key]:                      # terminal wins
+            config[key] = from_env[key]
             sources[key] = "environment"
-        elif from_file.get(key):
-            sources[key] = ".env"
-        elif config[key]:
+        elif from_file.get(key):               # then .env
+            config[key] = from_file[key]
+            sources[key] = ".env file"
+        elif default:                          # then defaults
+            config[key] = default
             sources[key] = "default"
         else:
+            config[key] = None
             sources[key] = "missing"
+            if key != "MATRIX_MODE":
+                warnings.append(f"{key} is not set")
+
+    config["MATRIX_MODE"] = mode
+    if mode_invalid:
+        sources["MATRIX_MODE"] = "default"
+    elif sources["MATRIX_MODE"] == "missing":
+        sources["MATRIX_MODE"] = "default"
     return config, sources, warnings
 
 
 def describe_database(url: str | None) -> str:
     if url is None:
         return "Not configured"
-    if url.startswith("sqlite") or "localhost" in url:
+    elif url.startswith("sqlite") or "localhost" in url:
         return "Connected to local instance"
     return "Connected to remote instance"
 
@@ -94,11 +108,10 @@ def show_mode_details(
     config: dict[str, str | None], sources: dict[str, str]
 ) -> None:
     print()
-    if config["MATRIX_MODE"] == "development":  # Development is verbose!!!!
+    if config["MATRIX_MODE"] == "development":
         print("Development details (never shown in production):")
         for key in KEYS:
-            print(f"{key}: {sources[key]}")
-        print(f"Zion endpoint: {config['ZION_ENDPOINT']}")
+            print(f"{key} = {(config[key])}  [{sources[key]}]")
     else:
         print("Production mode: strict, no defaults, details hidden.")
 
@@ -125,7 +138,9 @@ def env_is_gitignored() -> bool:
     return ".env" in lines or "/.env" in lines
 
 
-def security_check(sources: dict[str, str]) -> bool:
+def security_check(
+    config: dict[str, str | None], sources: dict[str, str]
+) -> bool:
     ok = True
     print()
     print("Configuration security check:")
@@ -158,7 +173,7 @@ def main() -> None:
         for warning in warnings:
             print(f"[WARN] {warning}")
 
-    security_ok = security_check(sources)
+    security_ok = security_check(config, sources)
 
     missing = [key for key in REQUIRED_IN_PRODUCTION if not config[key]]
     if config["MATRIX_MODE"] == "production" and missing:
