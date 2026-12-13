@@ -1,11 +1,11 @@
-from typing import Any, Dict, List, Union, Protocol
+from typing import Any, Union, Protocol
 from abc import ABC, abstractmethod
 import typing
 
 
 class DataProcessor(ABC):
     def __init__(self) -> None:
-        self._data: List[str] = []
+        self._data: list[str] = []
         self._count: int = 0
 
     @abstractmethod
@@ -41,7 +41,7 @@ class NumericProcessor(DataProcessor):
         return False
 
     def ingest(
-        self, data: Union[int, float, List[Union[int, float]]]
+        self, data: Union[int, float, list[Union[int, float]]]
     ) -> None:
         if not self.validate(data):
             raise ValueError("Improper numeric data")
@@ -64,7 +64,7 @@ class TextProcessor(DataProcessor):
             return True
         return False
 
-    def ingest(self, data: Union[str, List[str]]) -> None:
+    def ingest(self, data: Union[str, list[str]]) -> None:
         if not self.validate(data):
             raise ValueError("Improper text data")
         if isinstance(data, list):
@@ -93,7 +93,7 @@ class LogProcessor(DataProcessor):
         return self._is_log(data)
 
     def ingest(
-        self, data: Union[Dict[str, str], List[Dict[str, str]]]
+        self, data: Union[dict[str, str], list[dict[str, str]]]
     ) -> None:
         if not self.validate(data):
             raise ValueError("Improper log data")
@@ -112,7 +112,7 @@ class ExportPlugin(Protocol):
 
 class DataStream:
     def __init__(self) -> None:
-        self._processors: List[DataProcessor] = []
+        self._processors: list[DataProcessor] = []
 
     def register_processor(self, proc: DataProcessor) -> None:
         self._processors.append(proc)
@@ -120,14 +120,12 @@ class DataStream:
     def process_stream(self, stream: list[typing.Any]) -> None:
         for element in stream:
             for proc in self._processors:
-                try:
-                    proc.validate(element)
-                except ValueError:
-                    print("Data Stream error - Can't process element "
-                          f"in stream: {element}")
-                if proc.validate(element) is True:
+                if proc.validate(element):
                     proc.ingest(element)
                     break
+        else:
+            print("DataStream error - Can't process element in stream: "
+                  f"{element}")
 
     def output_pipeline(self, nb: int, plugin: ExportPlugin) -> None:
         for proc in self._processors:
@@ -140,7 +138,7 @@ class DataStream:
             plugin.process_output(batch)
 
     def print_processors_stats(self) -> None:
-        print("\n== DataStream statistics ==\n")
+        print("\n== DataStream statistics ==")
 
         if not self._processors:
             print("No processor found, no data")
@@ -232,7 +230,7 @@ if __name__ == "__main__":
     stream.register_processor(text)
     stream.register_processor(log)
 
-    batch: List[Any] = [
+    batch: list[Any] = [
         "Hello world",
         [3.14, -1, 2.71],
         [{"log_level": "WARNING",
@@ -249,7 +247,7 @@ if __name__ == "__main__":
     stream.output_pipeline(3, CSVExport())
     stream.print_processors_stats()
 
-    batch2: List[Any] = [
+    batch2: list[Any] = [
         21,
         ["I hate AI", "LLMs are bad for your brain", "Stay healthy"],
         [{"log_level": "ERROR", "log_message": "500 server crash"},
