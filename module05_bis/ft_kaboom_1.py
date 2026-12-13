@@ -1,6 +1,9 @@
 print("=== Kaboom 1 ===")
 print("Access to alchemy/grimoire/dark_spellbook.py directly")
 print("Test import now - THIS WILL RAISE AN UNCAUGHT EXCEPTION")
-from alchemy.grimoire.dark_spellbook import dark_spell_record
+try:
+    from alchemy.grimoire.dark_spellbook import dark_spell_record
+except ImportError as e:
+    print(f"Caught error: {e}")
 
-print(dark_spell_record("Curse", "bats, frogs"))
+print(dark_spell_record("dark spell", "bats, frogs, cat"))

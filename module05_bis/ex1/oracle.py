@@ -64,10 +64,10 @@ def load_config() -> tuple[dict[str, str | None], dict[str, str], list[str]]:
         default = DEFAULTS[mode].get(key)
         if from_env[key]:                      # terminal wins
             config[key] = from_env[key]
-            sources[key] = "environment"
+            sources[key] = "from environment"
         elif from_file.get(key):               # then .env
             config[key] = from_file[key]
-            sources[key] = ".env file"
+            sources[key] = "from .env file"
         elif default:                          # then defaults
             config[key] = default
             sources[key] = "default"
@@ -117,7 +117,7 @@ def show_mode_details(
 
 
 def source_has_secret() -> bool:
-    with open(os.path.abspath(__file__), "r") as source_file: 
+    with open(os.path.abspath(__file__), "r") as source_file:
         code = source_file.read()
     for key in SECRET_KEYS:
         value = os.environ.get(key)
