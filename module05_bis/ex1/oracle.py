@@ -104,6 +104,12 @@ def show_config(config: dict[str, str | None]) -> None:
     print("Remote Network: " + ("Online" if endpoint else "Offline"))
 
 
+def mask(value: str | None) -> str:
+    if value is None:
+        return "None"
+    return "*" * len(value)
+
+
 def show_mode_details(
     config: dict[str, str | None], sources: dict[str, str]
 ) -> None:
@@ -111,7 +117,8 @@ def show_mode_details(
     if config["MATRIX_MODE"] == "development":
         print("Development details (never shown in production):")
         for key in KEYS:
-            print(f"{key} = {(config[key])}  [{sources[key]}]")
+            shown = mask(config[key]) if key in SECRET_KEYS else config[key]
+            print(f"{key} = {shown}  [{sources[key]}]")
     else:
         print("Production mode: strict, no defaults, details hidden.")
 
